@@ -15,11 +15,21 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
     // Default CC
     const DEFAULT_CC = "valguzman@openbank.mx";
     const [ccEmail, setCcEmail] = useState(DEFAULT_CC);
+    const [toEmail, setToEmail] = useState('');
 
-    // Reset CC when doc changes (optional, or keep it persistent)
+    // Notification State
+    const [notification, setNotification] = useState(null);
+
+    const showNotification = (type, message) => {
+        setNotification({ type, message });
+        // Auto-hide after 5 seconds
+        setTimeout(() => setNotification(null), 5000);
+    };
+
+    // Debug logging
     useEffect(() => {
-        setCcEmail(DEFAULT_CC);
-    }, [currentIndex, activeTab]);
+        if (!STATUS_CONFIG) console.error("STATUS_CONFIG is undefined in EmailManager");
+    }, []);
 
     // Process data
     const categorizedData = useMemo(() => {
@@ -64,6 +74,14 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
         setCurrentIndex(0);
     }, [activeTab]);
 
+    // Update To/CC when selected doc changes
+    useEffect(() => {
+        setCcEmail(DEFAULT_CC);
+        if (selectedDoc) {
+            setToEmail(selectedDoc.owner || '');
+        }
+    }, [selectedDoc]);
+
     const getEmailBody = (doc) => {
         if (!doc) return '';
         if (customEmails[doc.id]) return customEmails[doc.id];
@@ -82,11 +100,14 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
 
     const sendEmailToBackend = async (doc) => {
         try {
+            // Use edited email if sending the current doc, otherwise use original owner
+            const recipient = (doc === selectedDoc) ? toEmail : doc.owner;
+
             const response = await fetch('http://localhost:5000/send-email', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    to: doc.owner,
+                    to: recipient,
                     cc: ccEmail,
                     subject: getSubject(doc),
                     body: getEmailBody(doc)
@@ -106,15 +127,23 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
         setSending(true);
         const success = await sendEmailToBackend(selectedDoc);
         setSending(false);
-        if (success) alert('✅ Correo enviado exitosamente.');
-        else alert('❌ Correo no enviado. Revisa la conexión con el servidor.');
+
+        if (success) {
+            showNotification('success', '✅ Correo enviado exitosamente.');
+        } else {
+            showNotification('error', '❌ Error al enviar el correo. Revisa la conexión con el servidor.');
+        }
     };
 
     const handleSendBlock = async () => {
         const count = currentList.length;
         if (count === 0) return;
 
-        // Removed confirmation dialog as per revert request
+        const config = STATUS_CONFIG[activeTab];
+        const label = config ? config.label : activeTab;
+
+        if (!confirm(`⚠️ ADVERTENCIA DE SEGURIDAD ⚠️\n\n¿Estás SEGURO que deseas enviar ${count} correos del bloque ${label}?\n\nEsta acción no se puede deshacer.`)) return;
+
         setSending(true);
         setSendProgress({ current: 0, total: count });
 
@@ -126,7 +155,8 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
         }
 
         setSending(false);
-        alert(`Proceso finalizado.\n\n✅ Enviados: ${successCount}\n❌ Fallidos: ${count - successCount}`);
+        const message = `Proceso finalizado. Enviados: ${successCount} | Fallidos: ${count - successCount}`;
+        showNotification(successCount === count ? 'success' : 'warning', message);
     };
 
     const handlePrev = () => {
@@ -139,8 +169,9 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
 
     const TabButton = ({ id, icon, label, count }) => {
         const config = STATUS_CONFIG[id];
-        const isActive = activeTab === id;
+        if (!config) return null; // Safety check
 
+        const isActive = activeTab === id;
         const colorClass = config.color.replace('text-', 'bg-');
 
         return (
@@ -166,8 +197,34 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
         );
     };
 
+    // Optimization: Don't build content if not needed
+    if (!isOpen && !inline) return null;
+
     const content = (
-        <div className={`glass-panel flex flex-col overflow-hidden border-slate-700 ${inline ? 'w-full h-[800px]' : 'w-full max-w-7xl h-[95vh] shadow-2xl'}`}>
+        <div className={`glass-panel flex flex-col overflow-hidden border-slate-700 relative ${inline ? 'w-full h-[800px]' : 'w-full max-w-7xl h-[95vh] shadow-2xl'}`}>
+            {/* Notification Toast */}
+            <AnimatePresence>
+                {notification && (
+                    <motion.div
+                        initial={{ opacity: 0, y: -20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -20 }}
+                        className={`absolute top-4 left-1/2 transform -translate-x-1/2 z-50 px-6 py-4 rounded-lg shadow-2xl border flex items-center gap-3 ${notification.type === 'success' ? 'bg-emerald-600/90 border-emerald-500 text-white' :
+                                notification.type === 'warning' ? 'bg-orange-600/90 border-orange-500 text-white' :
+                                    'bg-red-600/90 border-red-500 text-white'
+                            }`}
+                    >
+                        {notification.type === 'success' && <CheckCircle size={24} />}
+                        {notification.type === 'warning' && <AlertTriangle size={24} />}
+                        {notification.type === 'error' && <XCircle size={24} />}
+                        <span className="font-medium text-lg">{notification.message}</span>
+                        <button onClick={() => setNotification(null)} className="ml-4 hover:bg-white/20 p-1 rounded-full">
+                            <X size={18} />
+                        </button>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             {/* Header */}
             <div className="p-5 border-b border-slate-700 flex justify-between items-center bg-slate-900/95">
                 <h2 className="text-2xl font-bold flex items-center gap-3 text-highlight">
@@ -191,7 +248,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
             </div>
 
             {/* Content */}
-            <div className="flex-1 flex flex-col bg-slate-900/30 p-6 overflow-hidden">
+            <div className="flex-1 flex flex-col bg-slate-900/30 p-6 overflow-y-auto">
                 {selectedDoc ? (
                     <>
                         {/* Navigation & Info Bar */}
@@ -209,8 +266,13 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                                 </div>
 
                                 <div className="grid grid-cols-[80px_1fr] gap-x-4 gap-y-2 text-base">
-                                    <div className="text-slate-400 text-right font-medium">Para:</div>
-                                    <div className="text-white font-mono select-all">{selectedDoc.owner}</div>
+                                    <div className="text-slate-400 text-right font-medium self-center">Para:</div>
+                                    <input
+                                        type="text"
+                                        value={toEmail}
+                                        onChange={(e) => setToEmail(e.target.value)}
+                                        className="bg-transparent border-b border-slate-700 focus:border-brand text-white font-mono w-full focus:outline-none py-1 transition-colors"
+                                    />
 
                                     <div className="text-slate-400 text-right font-medium self-center">CC:</div>
                                     <input
@@ -233,7 +295,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                         {/* Editor */}
                         <div className="flex-1 flex flex-col min-h-0 mb-4 px-1">
                             <textarea
-                                className="flex-1 glass-input resize-none font-sans text-xl leading-relaxed p-6 bg-slate-950/80 border-slate-600 focus:border-brand focus:ring-1 focus:ring-brand/50 min-h-[600px] shadow-inner text-slate-100 placeholder:text-slate-600 w-full"
+                                className="flex-1 glass-input resize-none font-sans text-xl leading-relaxed p-6 bg-slate-950/80 border-slate-600 focus:border-brand focus:ring-1 focus:ring-brand/50 min-h-[400px] shadow-inner text-slate-100 placeholder:text-slate-600 w-full"
                                 value={getEmailBody(selectedDoc)}
                                 onChange={(e) => setCustomEmails(prev => ({ ...prev, [selectedDoc.id]: e.target.value }))}
                                 placeholder="Escribe aquí el contenido del correo..."

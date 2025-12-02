@@ -260,13 +260,7 @@ const Dashboard = ({ onOpenEmail }) => {
                             onPageChange={setActivePage}
                         />
 
-                        <button
-                            onClick={() => setViewMode('email')}
-                            className="mt-4 w-full glass-button bg-brand/20 hover:bg-brand/40 flex justify-center items-center gap-2 py-3 shadow-[0_0_20px_rgba(140,0,60,0.2)]"
-                        >
-                            <Mail size={18} />
-                            Gestor de Correos
-                        </button>
+
                     </div>
                 </div>
             )}
