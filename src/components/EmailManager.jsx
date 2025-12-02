@@ -1,0 +1,296 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { useApp } from '../context/AppContext';
+import { X, Send, ChevronLeft, ChevronRight, AlertOctagon, AlertTriangle, Clock, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { parseExcelDate, getDaysRemaining, getStatusCategory, STATUS_CONFIG, formatDate } from '../utils/dateUtils';
+
+const EmailManager = ({ isOpen, onClose, inline = false }) => {
+    const { emailTemplate, data, mapping } = useApp();
+    const [activeTab, setActiveTab] = useState('critical');
+    const [currentIndex, setCurrentIndex] = useState(0);
+    const [customEmails, setCustomEmails] = useState({});
+    const [sending, setSending] = useState(false);
+    const [sendProgress, setSendProgress] = useState({ current: 0, total: 0 });
+
+    // Default CC
+    const DEFAULT_CC = "valguzman@openbank.mx";
+    const [ccEmail, setCcEmail] = useState(DEFAULT_CC);
+
+    // Reset CC when doc changes (optional, or keep it persistent)
+    useEffect(() => {
+        setCcEmail(DEFAULT_CC);
+    }, [currentIndex, activeTab]);
+
+    // Process data
+    const categorizedData = useMemo(() => {
+        if (!data || !mapping.email || !mapping.expiration) return { expired: [], critical: [], urgent: [], warning: [], safe: [] };
+
+        const processed = data.map((row, index) => {
+            const date = parseExcelDate(row[mapping.expiration]);
+            const days = date ? getDaysRemaining(date) : 0;
+
+            const excelDays = mapping.diasRestantes && row[mapping.diasRestantes]
+                ? row[mapping.diasRestantes]
+                : days;
+
+            return {
+                id: index,
+                ...row,
+                parsedDate: date,
+                daysRemaining: days,
+                excelDays: excelDays,
+                status: getStatusCategory(days),
+                owner: row[mapping.email],
+                razonSocial: row[mapping.razonSocial] || 'N/A',
+                tipoContrato: row[mapping.tipoContrato] || 'N/A',
+                fechaFirma: row[mapping.fechaFirma] ? formatDate(parseExcelDate(row[mapping.fechaFirma])) : 'N/A'
+            };
+        }).filter(item => item.parsedDate);
+
+        return {
+            expired: processed.filter(d => d.status === 'expired'),
+            critical: processed.filter(d => d.status === 'critical'),
+            urgent: processed.filter(d => d.status === 'urgent'),
+            warning: processed.filter(d => d.status === 'warning'),
+            safe: processed.filter(d => d.status === 'safe')
+        };
+    }, [data, mapping]);
+
+    const currentList = categorizedData[activeTab] || [];
+    const selectedDoc = currentList.length > 0 ? currentList[currentIndex] : null;
+
+    // Reset index when tab changes
+    useEffect(() => {
+        setCurrentIndex(0);
+    }, [activeTab]);
+
+    const getEmailBody = (doc) => {
+        if (!doc) return '';
+        if (customEmails[doc.id]) return customEmails[doc.id];
+
+        let text = emailTemplate;
+        text = text.replace(/{razonSocial}/g, doc.razonSocial);
+        text = text.replace(/{tipoContrato}/g, doc.tipoContrato);
+        text = text.replace(/{fechaFirma}/g, doc.fechaFirma);
+        text = text.replace(/{diasRestantes}/g, doc.excelDays);
+        return text;
+    };
+
+    const getSubject = (doc) => {
+        return `Vencimiento del contrato de ${doc.razonSocial}`;
+    };
+
+    const sendEmailToBackend = async (doc) => {
+        try {
+            const response = await fetch('http://localhost:5000/send-email', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    to: doc.owner,
+                    cc: ccEmail,
+                    subject: getSubject(doc),
+                    body: getEmailBody(doc)
+                })
+            });
+
+            if (!response.ok) throw new Error('Failed to send');
+            return true;
+        } catch (error) {
+            console.error("Error sending email:", error);
+            return false;
+        }
+    };
+
+    const handleSendSingle = async () => {
+        if (!selectedDoc) return;
+        setSending(true);
+        const success = await sendEmailToBackend(selectedDoc);
+        setSending(false);
+        if (success) alert('✅ Correo enviado exitosamente.');
+        else alert('❌ Correo no enviado. Revisa la conexión con el servidor.');
+    };
+
+    const handleSendBlock = async () => {
+        const count = currentList.length;
+        if (count === 0) return;
+
+        // Removed confirmation dialog as per revert request
+        setSending(true);
+        setSendProgress({ current: 0, total: count });
+
+        let successCount = 0;
+        for (const doc of currentList) {
+            const success = await sendEmailToBackend(doc);
+            if (success) successCount++;
+            setSendProgress(prev => ({ ...prev, current: prev.current + 1 }));
+        }
+
+        setSending(false);
+        alert(`Proceso finalizado.\n\n✅ Enviados: ${successCount}\n❌ Fallidos: ${count - successCount}`);
+    };
+
+    const handlePrev = () => {
+        setCurrentIndex(prev => (prev > 0 ? prev - 1 : currentList.length - 1));
+    };
+
+    const handleNext = () => {
+        setCurrentIndex(prev => (prev < currentList.length - 1 ? prev + 1 : 0));
+    };
+
+    const TabButton = ({ id, icon, label, count }) => {
+        const config = STATUS_CONFIG[id];
+        const isActive = activeTab === id;
+
+        const colorClass = config.color.replace('text-', 'bg-');
+
+        return (
+            <button
+                onClick={() => setActiveTab(id)}
+                className={`
+          flex items-center gap-2 px-6 py-4 border-b-4 transition-all min-w-[140px] justify-center
+          ${isActive
+                        ? `${colorClass} border-${colorClass.split('-')[1]}-700 text-white shadow-lg`
+                        : 'bg-slate-800 border-transparent hover:bg-slate-700 text-slate-400'}
+        `}
+            >
+                <div className={`${isActive ? 'text-white' : config.color}`}>
+                    {React.cloneElement(icon, { size: 20 })}
+                </div>
+                <span className="font-medium text-base">
+                    {label}
+                </span>
+                <span className={`text-xs px-2 py-0.5 rounded-full ${isActive ? 'bg-white/30 text-white' : 'bg-slate-900 text-slate-300'} ml-2`}>
+                    {count}
+                </span>
+            </button>
+        );
+    };
+
+    const content = (
+        <div className={`glass-panel flex flex-col overflow-hidden border-slate-700 ${inline ? 'w-full h-[800px]' : 'w-full max-w-7xl h-[95vh] shadow-2xl'}`}>
+            {/* Header */}
+            <div className="p-5 border-b border-slate-700 flex justify-between items-center bg-slate-900/95">
+                <h2 className="text-2xl font-bold flex items-center gap-3 text-highlight">
+                    <Send className="text-brand" />
+                    Gestor de Envíos
+                </h2>
+                {!inline && (
+                    <button onClick={onClose} className="p-2 hover:bg-slate-800 rounded-full transition-colors">
+                        <X className="text-slate-400 hover:text-white" />
+                    </button>
+                )}
+            </div>
+
+            {/* Tabs */}
+            <div className="flex overflow-x-auto border-b border-slate-700 bg-slate-900/50">
+                <TabButton id="expired" icon={<XCircle />} label="Vencidos" count={categorizedData.expired.length} />
+                <TabButton id="critical" icon={<AlertOctagon />} label="Críticos" count={categorizedData.critical.length} />
+                <TabButton id="urgent" icon={<AlertTriangle />} label="Urgentes" count={categorizedData.urgent.length} />
+                <TabButton id="warning" icon={<Clock />} label="Atención" count={categorizedData.warning.length} />
+                <TabButton id="safe" icon={<CheckCircle />} label="Seguros" count={categorizedData.safe.length} />
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 flex flex-col bg-slate-900/30 p-6 overflow-hidden">
+                {selectedDoc ? (
+                    <>
+                        {/* Navigation & Info Bar */}
+                        <div className="flex items-center gap-4 mb-4 bg-slate-800/40 p-6 rounded-lg border border-slate-700/50">
+                            <button onClick={handlePrev} className="p-3 hover:bg-white/10 rounded-full transition-colors text-highlight shrink-0">
+                                <ChevronLeft size={32} />
+                            </button>
+
+                            <div className="flex-1 flex flex-col gap-3">
+                                <div className="flex justify-between items-center border-b border-slate-700/50 pb-2">
+                                    <div className="font-bold text-2xl text-white truncate">{selectedDoc.razonSocial}</div>
+                                    <div className="text-base text-slate-400 bg-slate-900/50 px-3 py-1 rounded-full">
+                                        <span className="text-white font-bold">{currentIndex + 1}</span> / {currentList.length}
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-[80px_1fr] gap-x-4 gap-y-2 text-base">
+                                    <div className="text-slate-400 text-right font-medium">Para:</div>
+                                    <div className="text-white font-mono select-all">{selectedDoc.owner}</div>
+
+                                    <div className="text-slate-400 text-right font-medium self-center">CC:</div>
+                                    <input
+                                        type="text"
+                                        value={ccEmail}
+                                        onChange={(e) => setCcEmail(e.target.value)}
+                                        className="bg-transparent border-b border-slate-700 focus:border-brand text-white font-mono w-full focus:outline-none py-1 transition-colors"
+                                    />
+
+                                    <div className="text-slate-400 text-right font-medium">Asunto:</div>
+                                    <div className="text-white font-medium select-all">{getSubject(selectedDoc)}</div>
+                                </div>
+                            </div>
+
+                            <button onClick={handleNext} className="p-3 hover:bg-white/10 rounded-full transition-colors text-highlight shrink-0">
+                                <ChevronRight size={32} />
+                            </button>
+                        </div>
+
+                        {/* Editor */}
+                        <div className="flex-1 flex flex-col min-h-0 mb-4 px-1">
+                            <textarea
+                                className="flex-1 glass-input resize-none font-sans text-xl leading-relaxed p-6 bg-slate-950/80 border-slate-600 focus:border-brand focus:ring-1 focus:ring-brand/50 min-h-[600px] shadow-inner text-slate-100 placeholder:text-slate-600 w-full"
+                                value={getEmailBody(selectedDoc)}
+                                onChange={(e) => setCustomEmails(prev => ({ ...prev, [selectedDoc.id]: e.target.value }))}
+                                placeholder="Escribe aquí el contenido del correo..."
+                            />
+                        </div>
+
+                        {/* Footer Actions */}
+                        <div className="mt-6 flex justify-end items-center pt-4 border-t border-slate-700/50">
+                            <div className="flex gap-4">
+                                <button
+                                    onClick={handleSendSingle}
+                                    disabled={sending}
+                                    className="glass-button px-6 py-3 flex items-center gap-2 bg-emerald-600/20 hover:bg-emerald-600/40 border-emerald-500/50 text-emerald-100 disabled:opacity-50"
+                                >
+                                    {sending ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}
+                                    Enviar Este Correo
+                                </button>
+
+                                <button
+                                    onClick={handleSendBlock}
+                                    disabled={sending}
+                                    className="glass-button px-6 py-3 bg-brand/20 hover:bg-brand/40 border-brand/50 text-highlight disabled:opacity-50 flex items-center gap-2"
+                                >
+                                    {sending ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}
+                                    {sending ? `Enviando ${sendProgress.current}/${sendProgress.total}` : `Enviar Todos (${currentList.length})`}
+                                </button>
+                            </div>
+                        </div>
+                    </>
+                ) : (
+                    <div className="flex-1 flex flex-col items-center justify-center text-slate-500">
+                        <CheckCircle size={64} className="mb-6 opacity-20" />
+                        <p className="text-xl">¡Todo listo! No hay correos pendientes en esta categoría.</p>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+
+    if (inline) return content;
+
+    return (
+        <AnimatePresence>
+            {isOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+                    <motion.div
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.95 }}
+                        className="w-full max-w-7xl"
+                    >
+                        {content}
+                    </motion.div>
+                </div>
+            )}
+        </AnimatePresence>
+    );
+};
+
+export default EmailManager;

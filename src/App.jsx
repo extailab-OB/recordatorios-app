@@ -1,0 +1,76 @@
+import React, { useState, useEffect } from 'react';
+import { AppProvider, useApp } from './context/AppContext';
+import FileUpload from './components/FileUpload';
+import ColumnMapper from './components/ColumnMapper';
+import Dashboard from './components/Dashboard';
+import EmailManager from './components/EmailManager';
+import { LayoutDashboard, Settings } from 'lucide-react';
+
+const MainContent = () => {
+  const { data, mapping } = useApp();
+  const [step, setStep] = useState(1);
+  const [showEmailManager, setShowEmailManager] = useState(false);
+
+  useEffect(() => {
+    const handleMappingConfirmed = () => setStep(2);
+    window.addEventListener('mapping-confirmed', handleMappingConfirmed);
+    return () => window.removeEventListener('mapping-confirmed', handleMappingConfirmed);
+  }, []);
+
+  // Auto-advance if data is loaded and mapping is done (e.g. from local storage)
+  useEffect(() => {
+    if (data.length > 0 && mapping.email && mapping.expiration && mapping.razonSocial) {
+      setStep(2);
+    }
+  }, [data, mapping]);
+
+  return (
+    <div className="min-h-screen p-6 md:p-12 max-w-7xl mx-auto">
+      <header className="mb-12 flex justify-between items-center">
+        <div>
+          <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand to-highlight">
+            Sistema de Recordatorios
+          </h1>
+          <p className="text-highlight/70 mt-2">Gestiona vencimientos y notificaciones automáticas</p>
+        </div>
+        {step === 2 && (
+          <button
+            onClick={() => setStep(1)}
+            className="glass-button text-sm flex items-center gap-2"
+          >
+            <Settings size={16} />
+            Configuración
+          </button>
+        )}
+      </header>
+
+      <main>
+        {step === 1 && (
+          <div className="space-y-8 max-w-4xl mx-auto">
+            <FileUpload />
+            <ColumnMapper />
+          </div>
+        )}
+
+        {step === 2 && (
+          <Dashboard onOpenEmail={() => setShowEmailManager(true)} />
+        )}
+      </main>
+
+      <EmailManager
+        isOpen={showEmailManager}
+        onClose={() => setShowEmailManager(false)}
+      />
+    </div>
+  );
+};
+
+function App() {
+  return (
+    <AppProvider>
+      <MainContent />
+    </AppProvider>
+  );
+}
+
+export default App;
