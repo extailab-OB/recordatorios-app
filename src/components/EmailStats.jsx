@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { BarChart3, TrendingUp, Mail, CheckCircle, XCircle, Calendar, Building2, FileText } from 'lucide-react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { format, parseISO, subDays, isAfter } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -215,9 +216,9 @@ const EmailStats = () => {
                         {stats.byCompany.map(([company, count], idx) => (
                             <div key={idx} className="flex items-center gap-3">
                                 <div className="flex-1">
-                                    <div className="flex justify-between items-center mb-1">
-                                        <span className="text-sm font-medium text-accent-start truncate">{company}</span>
-                                        <span className="text-sm font-bold gradient-text-accent">{count}</span>
+                                    <div className="flex justify-between items-center mb-1 gap-4">
+                                        <span className="text-sm font-medium text-accent-start truncate min-w-0">{company}</span>
+                                        <span className="text-sm font-bold gradient-text-accent shrink-0">{count}</span>
                                     </div>
                                     <div className="h-2 bg-slate-800/50 rounded-full overflow-hidden">
                                         <div
@@ -244,9 +245,9 @@ const EmailStats = () => {
                         {stats.byContractType.map(([type, count], idx) => (
                             <div key={idx} className="flex items-center gap-3">
                                 <div className="flex-1">
-                                    <div className="flex justify-between items-center mb-1">
-                                        <span className="text-sm font-medium text-accent-start">{type}</span>
-                                        <span className="text-sm font-bold gradient-text-accent">{count}</span>
+                                    <div className="flex justify-between items-center mb-1 gap-4">
+                                        <span className="text-sm font-medium text-accent-start truncate min-w-0">{type}</span>
+                                        <span className="text-sm font-bold gradient-text-accent shrink-0">{count}</span>
                                     </div>
                                     <div className="h-2 bg-slate-800/50 rounded-full overflow-hidden">
                                         <div
@@ -265,28 +266,45 @@ const EmailStats = () => {
             </div>
 
             {/* Timeline Chart */}
-            <div className="glass-panel p-6 hover-lift">
+            <div className="glass-panel p-6 hover-lift col-span-1 lg:col-span-2">
                 <h3 className="text-xl font-bold gradient-text mb-6 flex items-center gap-2">
                     <Calendar size={24} />
-                    Envíos por Fecha
+                    Tendencia de Envíos
                 </h3>
-                <div className="space-y-2">
-                    {stats.byDate.map(([date, count], idx) => (
-                        <div key={idx} className="flex items-center gap-4">
-                            <span className="text-sm font-medium text-slate-400 w-28">{date}</span>
-                            <div className="flex-1 h-8 bg-slate-800/50 rounded-lg overflow-hidden relative">
-                                <div
-                                    className="h-full bg-gradient-to-r from-brand-start to-brand-end transition-all duration-500 flex items-center justify-end pr-3"
-                                    style={{ width: `${(count / Math.max(...stats.byDate.map(d => d[1]))) * 100}%` }}
-                                >
-                                    <span className="text-xs font-bold text-white">{count}</span>
-                                </div>
-                            </div>
-                        </div>
-                    ))}
-                    {stats.byDate.length === 0 && (
-                        <p className="text-center text-slate-500 py-8">No hay datos disponibles</p>
-                    )}
+                <div className="h-[300px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={stats.byDate.map(([date, count]) => ({ date, count }))}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} />
+                            <XAxis
+                                dataKey="date"
+                                stroke="#94a3b8"
+                                fontSize={12}
+                                tickMargin={10}
+                            />
+                            <YAxis
+                                stroke="#94a3b8"
+                                fontSize={12}
+                                allowDecimals={false}
+                            />
+                            <Tooltip
+                                contentStyle={{
+                                    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                                    borderColor: '#334155',
+                                    borderRadius: '8px',
+                                    color: '#f8fafc'
+                                }}
+                                itemStyle={{ color: '#f472b6' }}
+                            />
+                            <Line
+                                type="monotone"
+                                dataKey="count"
+                                stroke="#ec4899"
+                                strokeWidth={3}
+                                dot={{ fill: '#ec4899', strokeWidth: 2, r: 4 }}
+                                activeDot={{ r: 8, fill: '#fff' }}
+                            />
+                        </LineChart>
+                    </ResponsiveContainer>
                 </div>
             </div>
 
