@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { parseExcelDate, getDaysRemaining, getStatusCategory, STATUS_CONFIG, formatDate } from '../utils/dateUtils';
 
 const EmailManager = ({ isOpen, onClose, inline = false }) => {
-    const { emailTemplate, data, mapping } = useApp();
+    const { emailTemplate, data, mapping, settings } = useApp();
     const [activeTab, setActiveTab] = useState('critical');
     const [currentIndex, setCurrentIndex] = useState(0);
     const [customEmails, setCustomEmails] = useState({});
@@ -16,7 +16,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
     const [sendProgress, setSendProgress] = useState({ current: 0, total: 0 });
 
     // Default CC
-    const DEFAULT_CC = "valguzman@openbank.mx";
+    const DEFAULT_CC = settings?.ccEmails || "valguzman@openbank.mx";
     const [ccEmail, setCcEmail] = useState(DEFAULT_CC);
     const [toEmail, setToEmail] = useState('');
 
@@ -97,6 +97,11 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
         if (!doc) return '';
         if (customEmails[doc.id]) return customEmails[doc.id];
 
+        // Safety check for template
+        if (!emailTemplate.includes('{razonSocial}')) {
+            console.warn("⚠️ WARNING: emailTemplate does not contain '{razonSocial}'. All emails will have the same static text!");
+        }
+
         let text = emailTemplate;
         text = text.replace(/{razonSocial}/g, doc.razonSocial);
         text = text.replace(/{tipoContrato}/g, doc.tipoContrato);
@@ -125,6 +130,8 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                 return false;
             }
 
+            const bodyContent = getEmailBody(doc);
+
             const response = await fetch('http://localhost:5000/send-email', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -132,7 +139,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                     to: recipient,
                     cc: ccToUse,
                     subject: getSubject(doc),
-                    body: getEmailBody(doc),
+                    body: bodyContent,
                     razonSocial: doc.razonSocial,
                     tipoContrato: doc.tipoContrato
                 })
@@ -184,6 +191,9 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
             const success = await sendEmailToBackend(doc);
             if (success) successCount++;
             setSendProgress(prev => ({ ...prev, current: prev.current + 1 }));
+
+            // Add delay to prevent Outlook overload (2 seconds)
+            await new Promise(resolve => setTimeout(resolve, 2000));
         }
 
         setSending(false);

@@ -17,7 +17,8 @@ export const AppProvider = ({ children }) => {
     "Hola Openbanker,\n\nTe recordamos que el contrato de {tipoContrato} con el proveedor {razonSocial}, firmado el {fechaFirma} se encuentra próximo a vencerse en un plazo de {diasRestantes} días.\n\nEn caso de que se desee continuar con el servicio proporcionado por este proveedor, por favor contactar con el área Legal para iniciar oportunamente el proceso de renovación del contrato.\n\nAsí mismo, si cuentas con otro contrato vigente para el mismo servicio, te pedimos enviarlo a Valeria Guzmán con el fin de registrarlo en el padrón de proveedores."
   );
   const [settings, setSettings] = useState({
-    reminderDays: 90
+    reminderDays: 90,
+    ccEmails: "valguzman@openbank.mx"
   });
 
   // Load from local storage on mount

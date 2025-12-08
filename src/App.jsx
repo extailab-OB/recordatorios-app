@@ -4,7 +4,7 @@ import FileUpload from './components/FileUpload';
 import ColumnMapper from './components/ColumnMapper';
 import Dashboard from './components/Dashboard';
 import EmailManager from './components/EmailManager';
-import { LayoutDashboard, Settings } from 'lucide-react';
+import { LayoutDashboard } from 'lucide-react';
 
 const MainContent = () => {
   const { data, mapping } = useApp();
@@ -35,15 +35,6 @@ const MainContent = () => {
             Gestiona vencimientos y notificaciones automáticas
           </p>
         </div>
-        {step === 2 && (
-          <button
-            onClick={() => setStep(1)}
-            className="glass-button text-sm flex items-center gap-2 animate-scale-in"
-          >
-            <Settings size={16} />
-            Configuración
-          </button>
-        )}
       </header>
 
       <main>
@@ -55,7 +46,10 @@ const MainContent = () => {
         )}
 
         {step === 2 && (
-          <Dashboard onOpenEmail={() => setShowEmailManager(true)} />
+          <Dashboard
+            onOpenEmail={() => setShowEmailManager(true)}
+            onResetStep={() => setStep(1)}
+          />
         )}
       </main>
 

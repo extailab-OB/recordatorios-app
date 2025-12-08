@@ -6,9 +6,10 @@ import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMont
 import { es } from 'date-fns/locale';
 import EmailManager from './EmailManager';
 import EmailStats from './EmailStats';
-import { BarChart3 } from 'lucide-react';
+import ConfigPanel from './ConfigPanel';
+import { BarChart3, Settings } from 'lucide-react';
 
-const Dashboard = ({ onOpenEmail }) => {
+const Dashboard = ({ onOpenEmail, onResetStep }) => {
     const { data, mapping } = useApp();
     const [currentMonth, setCurrentMonth] = useState(new Date());
     const [viewMode, setViewMode] = useState('active'); // 'active' | 'expired' | 'stats'
@@ -162,6 +163,24 @@ const Dashboard = ({ onOpenEmail }) => {
                         <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Estadísticas</div>
                     </div>
                 </div>
+
+                <div
+                    onClick={() => setViewMode('config')}
+                    className={`glass-panel p-4 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all duration-300 hover:scale-105 border-2 ${viewMode === 'config'
+                        ? 'bg-brand/20 border-brand shadow-[0_0_20px_rgba(140,0,60,0.3)]'
+                        : 'border-transparent hover:border-slate-600'
+                        }`}
+                >
+                    <div className={`p-2 rounded-full ${viewMode === 'config' ? 'bg-brand text-white' : 'bg-slate-800 text-slate-400'}`}>
+                        <Settings size={24} />
+                    </div>
+                    <div className="text-center">
+                        <div className={`text-2xl font-bold ${viewMode === 'config' ? 'text-white' : 'text-slate-300'}`}>
+                            Ajustes
+                        </div>
+                        <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Configuración</div>
+                    </div>
+                </div>
             </div>
 
             {/* View Toggle */}
@@ -189,6 +208,12 @@ const Dashboard = ({ onOpenEmail }) => {
                     className={`pb-2 px-4 font-medium transition-colors ${viewMode === 'stats' ? 'text-brand border-b-2 border-brand' : 'text-slate-400 hover:text-white'}`}
                 >
                     Estadísticas
+                </button>
+                <button
+                    onClick={() => setViewMode('config')}
+                    className={`pb-2 px-4 font-medium transition-colors ${viewMode === 'config' ? 'text-brand border-b-2 border-brand' : 'text-slate-400 hover:text-white'}`}
+                >
+                    Configuración
                 </button>
             </div>
 
@@ -368,6 +393,10 @@ const Dashboard = ({ onOpenEmail }) => {
                 <div className="animate-fade-in">
                     <EmailManager inline={true} />
                 </div>
+            )}
+
+            {viewMode === 'config' && (
+                <ConfigPanel onResetStep={onResetStep} />
             )}
         </div>
     );

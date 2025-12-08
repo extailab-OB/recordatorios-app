@@ -45,6 +45,14 @@ def enviar_correo_outlook(destinatarios: str,
                 mail.Attachments.Add(os.path.abspath(path))
 
         mail.Send()  # Enviar directamente
+        
+        # Force sync to ensure email leaves Outbox immediately
+        try:
+            namespace = outlook.GetNamespace("MAPI")
+            namespace.SendAndReceive(True)
+        except Exception as sync_error:
+            print(f"Warning: Could not force sync: {sync_error}")
+
         return True, "Correo enviado correctamente"
     except Exception as e:
         return False, str(e)
