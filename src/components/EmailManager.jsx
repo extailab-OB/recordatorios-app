@@ -59,7 +59,9 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                 razonSocial: row[mapping.razonSocial] || 'N/A',
                 proveedor: row[mapping.proveedor] || 'N/A', // Extract provider
                 tipoContrato: row[mapping.tipoContrato] || 'N/A',
-                fechaFirma: row[mapping.fechaFirma] ? formatDate(parseExcelDate(row[mapping.fechaFirma])) : 'N/A'
+                fechaFirma: row[mapping.fechaFirma] ? formatDate(parseExcelDate(row[mapping.fechaFirma])) : 'N/A',
+                estatus: row[mapping.estatus] || '',
+                skipped: (row[mapping.estatus] || '').toLowerCase().includes('renovación') || (row[mapping.estatus] || '').toLowerCase().includes('renovacion')
             };
         }).filter(item => true); // Keep all items now
 
@@ -169,14 +171,16 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
     };
 
     const handleSendBlockRequest = () => {
-        const count = currentList.length;
+        // Filter out skipped items
+        const itemsToSend = currentList.filter(doc => !doc.skipped);
+        const count = itemsToSend.length;
         if (count === 0) return;
 
         const config = STATUS_CONFIG[activeTab];
         const label = config ? config.label : activeTab;
 
         // Native browser confirmation dialog
-        const message = `⚠️ CONFIRMACIÓN DE ENVÍO MASIVO\n\nSe enviarán ${count} correos correspondientes al grupo: ${label}.\n\nEsta acción procesará todos los correos de la lista actual.\n¿Estás seguro de que deseas continuar?`;
+        const message = `⚠️ CONFIRMACIÓN DE ENVÍO MASIVO\n\nSe enviarán ${count} correos correspondientes al grupo: ${label}.\n(Se han excluido ${currentList.length - count} correos "En Proceso")\n\nEsta acción procesará todos los correos válidos de la lista actual.\n¿Estás seguro de que deseas continuar?`;
 
         if (window.confirm(message)) {
             performBatchSend();
@@ -189,7 +193,10 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
         setSendProgress({ current: 0, total: count });
 
         let successCount = 0;
-        for (const doc of currentList) {
+        // Filter out skipped items for actual sending
+        const itemsToSend = currentList.filter(doc => !doc.skipped);
+
+        for (const doc of itemsToSend) {
             const success = await sendEmailToBackend(doc);
             if (success) successCount++;
             setSendProgress(prev => ({ ...prev, current: prev.current + 1 }));
@@ -313,7 +320,15 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
 
                                 <div className="grid grid-cols-[80px_1fr] gap-x-4 gap-y-2 text-base">
                                     <div className="text-slate-300 text-right font-medium self-center">Proveedor:</div>
-                                    <div className="text-white font-bold text-lg">{selectedDoc.proveedor}</div>
+                                    <div className="flex items-center gap-2">
+                                        <div className="text-white font-bold text-lg">{selectedDoc.proveedor}</div>
+                                        {selectedDoc.skipped && (
+                                            <span className="flex items-center gap-1 bg-green-500/20 text-green-400 px-2 py-0.5 rounded text-sm font-bold border border-green-500/30 animate-pulse">
+                                                <CheckCircle size={14} />
+                                                En Proceso
+                                            </span>
+                                        )}
+                                    </div>
 
                                     <div className="text-slate-300 text-right font-medium self-center">Para:</div>
                                     <input
@@ -364,7 +379,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                             <div className="flex gap-4">
                                 <button
                                     onClick={handleSendSingle}
-                                    disabled={sending}
+                                    disabled={sending || selectedDoc.skipped}
                                     className="glass-button px-6 py-3 flex items-center gap-2 bg-emerald-600/20 hover:bg-emerald-600/40 border-emerald-500/50 text-emerald-100 disabled:opacity-50"
                                 >
                                     {sending ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}

@@ -1,13 +1,31 @@
 import pythoncom
 import win32com.client
-from flask import Flask, request, jsonify
+import sys
+from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 import os
 import csv
 from datetime import datetime
 
-app = Flask(__name__)
+# Determine if running as script or frozen exe
+if getattr(sys, 'frozen', False):
+    # PyInstaller creates a temp folder and stores path in _MEIPASS
+    base_dir = sys._MEIPASS
+    dist_dir = os.path.join(base_dir, 'dist')
+else:
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    dist_dir = os.path.join(base_dir, '../dist')
+
+app = Flask(__name__, static_folder=os.path.join(dist_dir, 'assets'), template_folder=dist_dir)
 CORS(app)
+
+@app.route('/')
+def serve_index():
+    return send_from_directory(app.template_folder, 'index.html')
+
+@app.route('/<path:path>')
+def serve_static_files(path):
+    return send_from_directory(app.template_folder, path)
 
 # Ensure log file exists with enhanced headers
 LOG_FILE = 'email_log.csv'
@@ -113,6 +131,19 @@ def get_email_logs():
                 for row in reader:
                     logs.append(row)
         return jsonify(logs), 200
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/email-logs', methods=['DELETE'])
+def clear_email_logs():
+    """
+    Clear all email logs but keep the file and headers
+    """
+    try:
+        with open(LOG_FILE, 'w', newline='', encoding='utf-8') as f:
+            writer = csv.writer(f)
+            writer.writerow(['Date', 'Time', 'To', 'CC', 'RazonSocial', 'Proveedor', 'TipoContrato', 'Subject', 'Status', 'Error'])
+        return jsonify({'message': 'Logs cleared successfully'}), 200
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 

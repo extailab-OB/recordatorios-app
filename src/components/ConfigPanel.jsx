@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Settings, FileSpreadsheet } from 'lucide-react';
+import { Save, Settings, FileSpreadsheet, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 const ConfigPanel = ({ onResetStep }) => {
@@ -18,6 +18,22 @@ const ConfigPanel = ({ onResetStep }) => {
         setEmailTemplate(localTemplate);
         setSaved(true);
         setTimeout(() => setSaved(false), 3000);
+    };
+
+    const handleClearHistory = async () => {
+        if (window.confirm('¿Estás seguro de que quieres borrar TODO el historial de correos enviados? Esta acción no se puede deshacer.')) {
+            try {
+                const response = await fetch('http://localhost:5000/email-logs', { method: 'DELETE' });
+                if (response.ok) {
+                    alert('Historial borrado correctamente.');
+                } else {
+                    alert('Error al borrar el historial.');
+                }
+            } catch (error) {
+                console.error('Error clearing logs:', error);
+                alert('Error de conexión al borrar el historial.');
+            }
+        }
     };
 
     return (
@@ -99,6 +115,14 @@ const ConfigPanel = ({ onResetStep }) => {
                     >
                         <FileSpreadsheet size={18} />
                         Cargar Nuevo Archivo Excel
+                    </button>
+
+                    <button
+                        onClick={handleClearHistory}
+                        className="px-6 py-3 rounded-xl bg-red-900/30 hover:bg-red-900/50 text-red-400 font-medium border border-red-900/50 transition-all hover:text-red-300 flex items-center gap-2"
+                    >
+                        <Trash2 size={18} />
+                        Borrar Historial de Envíos
                     </button>
                 </div>
             </div>

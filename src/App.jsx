@@ -4,12 +4,14 @@ import FileUpload from './components/FileUpload';
 import ColumnMapper from './components/ColumnMapper';
 import Dashboard from './components/Dashboard';
 import EmailManager from './components/EmailManager';
-import { LayoutDashboard } from 'lucide-react';
+import UserManual from './components/UserManual';
+import { LayoutDashboard, BookOpen } from 'lucide-react';
 
 const MainContent = () => {
   const { data, mapping } = useApp();
   const [step, setStep] = useState(1);
   const [showEmailManager, setShowEmailManager] = useState(false);
+  const [showManual, setShowManual] = useState(false);
 
   useEffect(() => {
     const handleMappingConfirmed = () => setStep(2);
@@ -35,6 +37,14 @@ const MainContent = () => {
             Gestiona vencimientos y envía notificaciones v1.0
           </p>
         </div>
+
+        <button
+          onClick={() => setShowManual(true)}
+          className="glass-button px-6 py-3 flex items-center gap-2 text-slate-300 hover:text-white hover:border-brand/50 transition-all hover:scale-105"
+        >
+          <BookOpen size={20} className="text-brand" />
+          Manual de Usuario
+        </button>
       </header>
 
       <main>
@@ -56,6 +66,11 @@ const MainContent = () => {
       <EmailManager
         isOpen={showEmailManager}
         onClose={() => setShowEmailManager(false)}
+      />
+
+      <UserManual
+        isOpen={showManual}
+        onClose={() => setShowManual(false)}
       />
     </div>
   );

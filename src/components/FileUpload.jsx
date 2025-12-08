@@ -30,7 +30,8 @@ const FileUpload = () => {
                     expiration: ['Fecha de terminación', 'Fecha de terminacion'],
                     tipoContrato: ['Tipo de contrato', 'Tipo contrato'],
                     fechaFirma: ['Fecha de firma'],
-                    diasRestantes: ['Días de vigencia de Contrato', 'Dias de vigencia de Contrato']
+                    diasRestantes: ['Días de vigencia de Contrato', 'Dias de vigencia de Contrato'],
+                    estatus: ['Estatus', 'Status', 'Estado', 'ESTATUS']
                 };
 
                 const newMapping = {};
@@ -41,7 +42,7 @@ const FileUpload = () => {
                     const found = headers.find(h => possibleNames.some(n => n.toLowerCase() === h.toLowerCase()));
                     if (found) {
                         newMapping[key] = found;
-                    } else if (key !== 'diasRestantes') { // Make diasRestantes optional if needed, but user listed it
+                    } else if (key !== 'diasRestantes' && key !== 'estatus') { // Make diasRestantes and estatus optional
                         missingColumns.push(possibleNames[0]);
                     }
                 });
