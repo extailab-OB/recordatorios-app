@@ -160,26 +160,21 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
     };
 
     const handleSendBlockRequest = () => {
-        console.log("handleSendBlockRequest called");
         const count = currentList.length;
-        console.log("Count:", count);
         if (count === 0) return;
 
         const config = STATUS_CONFIG[activeTab];
-        console.log("Config:", config);
         const label = config ? config.label : activeTab;
 
-        setConfirmation({
-            isOpen: true,
-            count,
-            label,
-            onConfirm: performBatchSend
-        });
-        console.log("Confirmation state set");
+        // Native browser confirmation dialog
+        const message = `⚠️ CONFIRMACIÓN DE ENVÍO MASIVO\n\nSe enviarán ${count} correos correspondientes al grupo: ${label}.\n\nEsta acción procesará todos los correos de la lista actual.\n¿Estás seguro de que deseas continuar?`;
+
+        if (window.confirm(message)) {
+            performBatchSend();
+        }
     };
 
     const performBatchSend = async () => {
-        setConfirmation(null);
         const count = currentList.length;
         setSending(true);
         setSendProgress({ current: 0, total: count });
@@ -384,57 +379,6 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
 
     return (
         <>
-            {/* Confirmation Modal - Portaled to body to ensure top z-index */}
-            {confirmation && createPortal(
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/95 backdrop-blur-xl p-4">
-                    <motion.div
-                        key="confirmation-modal"
-                        initial={{ opacity: 0, scale: 0.9, y: 20 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        className="bg-gradient-to-b from-red-900 to-slate-900 border-2 border-red-500 p-10 rounded-2xl shadow-[0_0_100px_rgba(220,38,38,0.5)] max-w-lg w-full relative overflow-hidden"
-                    >
-                        {/* Decorative background element */}
-                        <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 via-orange-500 to-red-500 animate-gradient-x" />
-
-                        <div className="flex flex-col items-center text-center gap-6 relative z-10">
-                            <div className="p-6 bg-red-500 rounded-full text-white shadow-lg shadow-red-500/50 animate-bounce-slow">
-                                <AlertTriangle size={64} strokeWidth={3} />
-                            </div>
-
-                            <h3 className="text-4xl font-black text-white drop-shadow-md">¿Estás seguro?</h3>
-
-                            <div className="bg-black/40 p-6 rounded-xl border border-red-500/30 w-full">
-                                <p className="text-white text-xl leading-relaxed">
-                                    Se enviarán <strong className="text-red-400 text-3xl mx-1">{confirmation.count}</strong> correos
-                                    <br />del grupo <strong className="text-red-400 uppercase tracking-wide">{confirmation.label}</strong>.
-                                </p>
-                            </div>
-
-                            <p className="text-red-200/80 text-base font-medium">
-                                Esta acción no se puede deshacer.
-                            </p>
-
-                            <div className="flex gap-4 mt-2 w-full">
-                                <button
-                                    onClick={() => setConfirmation(null)}
-                                    className="flex-1 px-6 py-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-lg transition-all hover:scale-105 border border-slate-600"
-                                >
-                                    Cancelar
-                                </button>
-                                <button
-                                    onClick={confirmation.onConfirm}
-                                    className="flex-1 px-6 py-4 rounded-xl bg-red-600 hover:bg-red-500 text-white text-lg font-black transition-all hover:scale-105 shadow-lg shadow-red-600/40 flex items-center justify-center gap-2"
-                                >
-                                    <Send size={24} />
-                                    Confirmar
-                                </button>
-                            </div>
-                        </div>
-                    </motion.div>
-                </div>,
-                document.body
-            )}
-
             {inline ? content : (
                 <AnimatePresence>
                     {isOpen && (
