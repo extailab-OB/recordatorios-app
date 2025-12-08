@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { X, Send, ChevronLeft, ChevronRight, AlertOctagon, AlertTriangle, Clock, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -114,7 +115,10 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
     const sendEmailToBackend = async (doc) => {
         try {
             // Use edited email if sending the current doc, otherwise use original owner
-            const recipient = (doc === selectedDoc) ? toEmail : doc.owner;
+            const recipient = (doc === selectedDoc) ? toEmail : (customToEmails[doc.id] || doc.owner);
+
+            // Use custom CC if exists for this document, otherwise use default
+            const ccToUse = customCcEmails[doc.id] !== undefined ? customCcEmails[doc.id] : DEFAULT_CC;
 
             if (!recipient || !recipient.trim()) {
                 console.warn(`No recipient for document ${doc.razonSocial}`);
@@ -126,9 +130,11 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     to: recipient,
-                    cc: ccEmail,
+                    cc: ccToUse,
                     subject: getSubject(doc),
-                    body: getEmailBody(doc)
+                    body: getEmailBody(doc),
+                    razonSocial: doc.razonSocial,
+                    tipoContrato: doc.tipoContrato
                 })
             });
 
@@ -154,10 +160,13 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
     };
 
     const handleSendBlockRequest = () => {
+        console.log("handleSendBlockRequest called");
         const count = currentList.length;
+        console.log("Count:", count);
         if (count === 0) return;
 
         const config = STATUS_CONFIG[activeTab];
+        console.log("Config:", config);
         const label = config ? config.label : activeTab;
 
         setConfirmation({
@@ -166,6 +175,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
             label,
             onConfirm: performBatchSend
         });
+        console.log("Confirmation state set");
     };
 
     const performBatchSend = async () => {
@@ -249,47 +259,6 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                             <X size={18} />
                         </button>
                     </motion.div>
-                )}
-            </AnimatePresence>
-
-            {/* Confirmation Modal */}
-            <AnimatePresence>
-                {confirmation && (
-                    <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.9 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.9 }}
-                            className="bg-slate-900 border border-slate-700 p-8 rounded-xl shadow-2xl max-w-md w-full"
-                        >
-                            <div className="flex flex-col items-center text-center gap-4">
-                                <div className="p-4 bg-yellow-500/20 rounded-full text-yellow-500">
-                                    <AlertTriangle size={48} />
-                                </div>
-                                <h3 className="text-2xl font-bold text-white">¿Estás seguro?</h3>
-                                <p className="text-slate-300">
-                                    Se enviarán <strong>{confirmation.count}</strong> correos correspondientes al grupo <strong>{confirmation.label}</strong>.
-                                </p>
-                                <p className="text-slate-400 text-sm">
-                                    Esta acción procesará todos los correos de la lista actual. Asegúrate de que la información sea correcta.
-                                </p>
-                                <div className="flex gap-4 mt-4 w-full">
-                                    <button
-                                        onClick={() => setConfirmation(null)}
-                                        className="flex-1 px-4 py-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition-colors"
-                                    >
-                                        Cancelar
-                                    </button>
-                                    <button
-                                        onClick={confirmation.onConfirm}
-                                        className="flex-1 px-4 py-3 rounded-lg bg-brand hover:bg-brand-dark text-white font-bold transition-colors shadow-lg shadow-brand/20"
-                                    >
-                                        Confirmar y Enviar
-                                    </button>
-                                </div>
-                            </div>
-                        </motion.div>
-                    </div>
                 )}
             </AnimatePresence>
 
@@ -413,23 +382,76 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
         </div>
     );
 
-    if (inline) return content;
-
     return (
-        <AnimatePresence>
-            {isOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+        <>
+            {/* Confirmation Modal - Portaled to body to ensure top z-index */}
+            {confirmation && createPortal(
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/95 backdrop-blur-xl p-4">
                     <motion.div
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.95 }}
-                        className="w-full max-w-7xl"
+                        key="confirmation-modal"
+                        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        className="bg-gradient-to-b from-red-900 to-slate-900 border-2 border-red-500 p-10 rounded-2xl shadow-[0_0_100px_rgba(220,38,38,0.5)] max-w-lg w-full relative overflow-hidden"
                     >
-                        {content}
+                        {/* Decorative background element */}
+                        <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 via-orange-500 to-red-500 animate-gradient-x" />
+
+                        <div className="flex flex-col items-center text-center gap-6 relative z-10">
+                            <div className="p-6 bg-red-500 rounded-full text-white shadow-lg shadow-red-500/50 animate-bounce-slow">
+                                <AlertTriangle size={64} strokeWidth={3} />
+                            </div>
+
+                            <h3 className="text-4xl font-black text-white drop-shadow-md">¿Estás seguro?</h3>
+
+                            <div className="bg-black/40 p-6 rounded-xl border border-red-500/30 w-full">
+                                <p className="text-white text-xl leading-relaxed">
+                                    Se enviarán <strong className="text-red-400 text-3xl mx-1">{confirmation.count}</strong> correos
+                                    <br />del grupo <strong className="text-red-400 uppercase tracking-wide">{confirmation.label}</strong>.
+                                </p>
+                            </div>
+
+                            <p className="text-red-200/80 text-base font-medium">
+                                Esta acción no se puede deshacer.
+                            </p>
+
+                            <div className="flex gap-4 mt-2 w-full">
+                                <button
+                                    onClick={() => setConfirmation(null)}
+                                    className="flex-1 px-6 py-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-lg transition-all hover:scale-105 border border-slate-600"
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    onClick={confirmation.onConfirm}
+                                    className="flex-1 px-6 py-4 rounded-xl bg-red-600 hover:bg-red-500 text-white text-lg font-black transition-all hover:scale-105 shadow-lg shadow-red-600/40 flex items-center justify-center gap-2"
+                                >
+                                    <Send size={24} />
+                                    Confirmar
+                                </button>
+                            </div>
+                        </div>
                     </motion.div>
-                </div>
+                </div>,
+                document.body
             )}
-        </AnimatePresence>
+
+            {inline ? content : (
+                <AnimatePresence>
+                    {isOpen && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+                            <motion.div
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.95 }}
+                                className="w-full max-w-7xl"
+                            >
+                                {content}
+                            </motion.div>
+                        </div>
+                    )}
+                </AnimatePresence>
+            )}
+        </>
     );
 };
 
