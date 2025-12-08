@@ -9,12 +9,12 @@ from datetime import datetime
 app = Flask(__name__)
 CORS(app)
 
-# Ensure log file exists
+# Ensure log file exists with enhanced headers
 LOG_FILE = 'email_log.csv'
 if not os.path.exists(LOG_FILE):
     with open(LOG_FILE, 'w', newline='', encoding='utf-8') as f:
         writer = csv.writer(f)
-        writer.writerow(['Date', 'To', 'CC', 'Subject', 'Status', 'Error'])
+        writer.writerow(['Date', 'Time', 'To', 'CC', 'RazonSocial', 'TipoContrato', 'Subject', 'Status', 'Error'])
 
 def enviar_correo_outlook(destinatarios: str,
                           cc: str,
@@ -59,19 +59,27 @@ def send_email():
     cc_email = data.get('cc', '')
     subject = data.get('subject')
     body = data.get('body')
+    
+    # Additional metadata for logging
+    razon_social = data.get('razonSocial', 'N/A')
+    tipo_contrato = data.get('tipoContrato', 'N/A')
 
     if not to_email or not subject or not body:
         return jsonify({'error': 'Missing required fields'}), 400
 
     success, message = enviar_correo_outlook(to_email, cc_email, subject, body)
 
-    # Log the attempt
+    # Enhanced logging with metadata
+    now = datetime.now()
     with open(LOG_FILE, 'a', newline='', encoding='utf-8') as f:
         writer = csv.writer(f)
         writer.writerow([
-            datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            now.strftime('%Y-%m-%d'),  # Date
+            now.strftime('%H:%M:%S'),  # Time
             to_email,
             cc_email,
+            razon_social,
+            tipo_contrato,
             subject,
             'Success' if success else 'Failed',
             message if not success else ''
@@ -81,6 +89,22 @@ def send_email():
         return jsonify({'message': 'Email sent successfully'}), 200
     else:
         return jsonify({'error': message}), 500
+
+@app.route('/email-logs', methods=['GET'])
+def get_email_logs():
+    """
+    Retrieve all email logs for dashboard statistics
+    """
+    try:
+        logs = []
+        if os.path.exists(LOG_FILE):
+            with open(LOG_FILE, 'r', newline='', encoding='utf-8') as f:
+                reader = csv.DictReader(f)
+                for row in reader:
+                    logs.append(row)
+        return jsonify(logs), 200
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)

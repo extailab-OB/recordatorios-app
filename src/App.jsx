@@ -26,17 +26,19 @@ const MainContent = () => {
 
   return (
     <div className="min-h-screen p-6 md:p-12 max-w-7xl mx-auto">
-      <header className="mb-12 flex justify-between items-center">
-        <div>
-          <h1 className="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand to-highlight">
+      <header className="mb-16 flex justify-between items-center animate-fade-in">
+        <div className="space-y-3">
+          <h1 className="text-5xl md:text-6xl font-black gradient-text animate-slide-in-left">
             Sistema de Recordatorios
           </h1>
-          <p className="text-highlight/70 mt-2">Gestiona vencimientos y notificaciones automáticas</p>
+          <p className="text-xl text-accent-start/80 animate-slide-in-left stagger-1 font-medium">
+            Gestiona vencimientos y notificaciones automáticas
+          </p>
         </div>
         {step === 2 && (
           <button
             onClick={() => setStep(1)}
-            className="glass-button text-sm flex items-center gap-2"
+            className="glass-button text-sm flex items-center gap-2 animate-scale-in"
           >
             <Settings size={16} />
             Configuración

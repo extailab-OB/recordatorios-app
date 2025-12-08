@@ -9,6 +9,8 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
     const [activeTab, setActiveTab] = useState('critical');
     const [currentIndex, setCurrentIndex] = useState(0);
     const [customEmails, setCustomEmails] = useState({});
+    const [customToEmails, setCustomToEmails] = useState({});
+    const [customCcEmails, setCustomCcEmails] = useState({});
     const [sending, setSending] = useState(false);
     const [sendProgress, setSendProgress] = useState({ current: 0, total: 0 });
 
@@ -80,11 +82,15 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
 
     // Update To/CC when selected doc changes
     useEffect(() => {
-        setCcEmail(DEFAULT_CC);
         if (selectedDoc) {
-            setToEmail(selectedDoc.owner || '');
+            // Load custom values if they exist, otherwise use defaults
+            const savedTo = customToEmails[selectedDoc.id];
+            const savedCc = customCcEmails[selectedDoc.id];
+
+            setToEmail(savedTo !== undefined ? savedTo : (selectedDoc.owner || ''));
+            setCcEmail(savedCc !== undefined ? savedCc : DEFAULT_CC);
         }
-    }, [selectedDoc]);
+    }, [selectedDoc, customToEmails, customCcEmails]);
 
     const getEmailBody = (doc) => {
         if (!doc) return '';
@@ -330,20 +336,28 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                                 </div>
 
                                 <div className="grid grid-cols-[80px_1fr] gap-x-4 gap-y-2 text-base">
-                                    <div className="text-slate-400 text-right font-medium self-center">Para:</div>
+                                    <div className="text-slate-300 text-right font-medium self-center">Para:</div>
                                     <input
                                         type="text"
                                         value={toEmail}
-                                        onChange={(e) => setToEmail(e.target.value)}
-                                        className="bg-transparent border-b border-slate-700 focus:border-brand !text-white caret-white font-mono w-full focus:outline-none py-1 transition-colors"
+                                        onChange={(e) => {
+                                            const newValue = e.target.value;
+                                            setToEmail(newValue);
+                                            setCustomToEmails(prev => ({ ...prev, [selectedDoc.id]: newValue }));
+                                        }}
+                                        className="bg-slate-800/60 px-3 py-2 rounded border border-slate-600 focus:border-brand-end !text-white caret-white font-mono w-full focus:outline-none transition-colors"
                                     />
 
-                                    <div className="text-slate-400 text-right font-medium self-center">CC:</div>
+                                    <div className="text-slate-300 text-right font-medium self-center">CC:</div>
                                     <input
                                         type="text"
                                         value={ccEmail}
-                                        onChange={(e) => setCcEmail(e.target.value)}
-                                        className="bg-transparent border-b border-slate-700 focus:border-brand !text-white caret-white font-mono w-full focus:outline-none py-1 transition-colors"
+                                        onChange={(e) => {
+                                            const newValue = e.target.value;
+                                            setCcEmail(newValue);
+                                            setCustomCcEmails(prev => ({ ...prev, [selectedDoc.id]: newValue }));
+                                        }}
+                                        className="bg-slate-800/60 px-3 py-2 rounded border border-slate-600 focus:border-brand-end !text-white caret-white font-mono w-full focus:outline-none transition-colors"
                                     />
 
                                     <div className="text-slate-400 text-right font-medium">Asunto:</div>
