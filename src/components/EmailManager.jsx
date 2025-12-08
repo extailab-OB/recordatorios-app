@@ -57,6 +57,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                 status: status,
                 owner: row[mapping.email],
                 razonSocial: row[mapping.razonSocial] || 'N/A',
+                proveedor: row[mapping.proveedor] || 'N/A', // Extract provider
                 tipoContrato: row[mapping.tipoContrato] || 'N/A',
                 fechaFirma: row[mapping.fechaFirma] ? formatDate(parseExcelDate(row[mapping.fechaFirma])) : 'N/A'
             };
@@ -111,7 +112,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
     };
 
     const getSubject = (doc) => {
-        return `Vencimiento del contrato de ${doc.razonSocial}`;
+        return `Vencimiento del contrato de ${doc.razonSocial} - ${doc.proveedor}`;
     };
 
     // Confirmation State
@@ -141,6 +142,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                     subject: getSubject(doc),
                     body: bodyContent,
                     razonSocial: doc.razonSocial,
+                    proveedor: doc.proveedor, // Send provider to backend
                     tipoContrato: doc.tipoContrato
                 })
             });
@@ -310,6 +312,9 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                                 </div>
 
                                 <div className="grid grid-cols-[80px_1fr] gap-x-4 gap-y-2 text-base">
+                                    <div className="text-slate-300 text-right font-medium self-center">Proveedor:</div>
+                                    <div className="text-white font-bold text-lg">{selectedDoc.proveedor}</div>
+
                                     <div className="text-slate-300 text-right font-medium self-center">Para:</div>
                                     <input
                                         type="text"

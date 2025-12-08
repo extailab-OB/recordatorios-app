@@ -92,7 +92,7 @@ const Dashboard = ({ onOpenEmail, onResetStep }) => {
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
                 <StatCard
                     icon={<XCircle />}
-                    label="Vencidos"
+                    label="Vencidos (< 0 días)"
                     value={stats.expired}
                     config={STATUS_CONFIG.expired}
                     onClick={() => setViewMode('expired')}
@@ -100,7 +100,7 @@ const Dashboard = ({ onOpenEmail, onResetStep }) => {
                 />
                 <StatCard
                     icon={<AlertOctagon />}
-                    label="Críticos"
+                    label="Críticos (0-30 días)"
                     value={stats.critical}
                     config={STATUS_CONFIG.critical}
                     onClick={() => setViewMode('active')}
@@ -108,7 +108,7 @@ const Dashboard = ({ onOpenEmail, onResetStep }) => {
                 />
                 <StatCard
                     icon={<AlertTriangle />}
-                    label="Urgentes"
+                    label="Urgentes (31-60 días)"
                     value={stats.urgent}
                     config={STATUS_CONFIG.urgent}
                     onClick={() => setViewMode('active')}
@@ -116,7 +116,7 @@ const Dashboard = ({ onOpenEmail, onResetStep }) => {
                 />
                 <StatCard
                     icon={<Clock />}
-                    label="Atención"
+                    label="Atención (61-90 días)"
                     value={stats.warning}
                     config={STATUS_CONFIG.warning}
                     onClick={() => setViewMode('active')}
@@ -124,7 +124,7 @@ const Dashboard = ({ onOpenEmail, onResetStep }) => {
                 />
                 <StatCard
                     icon={<CheckCircle />}
-                    label="Seguros"
+                    label="Seguros (> 90 días)"
                     value={stats.safe}
                     config={STATUS_CONFIG.safe}
                     onClick={() => setViewMode('active')}
@@ -146,41 +146,6 @@ const Dashboard = ({ onOpenEmail, onResetStep }) => {
                     onClick={() => setViewMode('active')}
                     active={viewMode === 'active'}
                 />
-                <div
-                    onClick={() => setViewMode('stats')}
-                    className={`glass-panel p-4 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all duration-300 hover:scale-105 border-2 ${viewMode === 'stats'
-                        ? 'bg-brand/20 border-brand shadow-[0_0_20px_rgba(140,0,60,0.3)]'
-                        : 'border-transparent hover:border-slate-600'
-                        }`}
-                >
-                    <div className={`p-2 rounded-full ${viewMode === 'stats' ? 'bg-brand text-white' : 'bg-slate-800 text-slate-400'}`}>
-                        <BarChart3 size={24} />
-                    </div>
-                    <div className="text-center">
-                        <div className={`text-2xl font-bold ${viewMode === 'stats' ? 'text-white' : 'text-slate-300'}`}>
-                            Reportes
-                        </div>
-                        <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Estadísticas</div>
-                    </div>
-                </div>
-
-                <div
-                    onClick={() => setViewMode('config')}
-                    className={`glass-panel p-4 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all duration-300 hover:scale-105 border-2 ${viewMode === 'config'
-                        ? 'bg-brand/20 border-brand shadow-[0_0_20px_rgba(140,0,60,0.3)]'
-                        : 'border-transparent hover:border-slate-600'
-                        }`}
-                >
-                    <div className={`p-2 rounded-full ${viewMode === 'config' ? 'bg-brand text-white' : 'bg-slate-800 text-slate-400'}`}>
-                        <Settings size={24} />
-                    </div>
-                    <div className="text-center">
-                        <div className={`text-2xl font-bold ${viewMode === 'config' ? 'text-white' : 'text-slate-300'}`}>
-                            Ajustes
-                        </div>
-                        <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Configuración</div>
-                    </div>
-                </div>
             </div>
 
             {/* View Toggle */}

@@ -8,6 +8,7 @@ export const AppProvider = ({ children }) => {
   const [mapping, setMapping] = useState({
     email: '', // Owner
     razonSocial: '',
+    proveedor: '', // New field
     tipoContrato: '',
     fechaFirma: '',
     expiration: '', // Fecha terminación

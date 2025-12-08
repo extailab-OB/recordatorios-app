@@ -303,6 +303,7 @@ const EmailStats = () => {
                                 <th className="px-4 py-3 text-left">Fecha</th>
                                 <th className="px-4 py-3 text-left">Hora</th>
                                 <th className="px-4 py-3 text-left">Empresa</th>
+                                <th className="px-4 py-3 text-left">Proveedor</th>
                                 <th className="px-4 py-3 text-left">Tipo</th>
                                 <th className="px-4 py-3 text-left">Para</th>
                                 <th className="px-4 py-3 text-left">Estado</th>
@@ -314,6 +315,7 @@ const EmailStats = () => {
                                     <td className="px-4 py-3 text-slate-300">{log.Date}</td>
                                     <td className="px-4 py-3 text-slate-300">{log.Time}</td>
                                     <td className="px-4 py-3 text-white font-medium">{log.RazonSocial}</td>
+                                    <td className="px-4 py-3 text-slate-300">{log.Proveedor || '-'}</td>
                                     <td className="px-4 py-3 text-slate-400">{log.TipoContrato}</td>
                                     <td className="px-4 py-3 text-slate-400 font-mono text-xs">{log.To}</td>
                                     <td className="px-4 py-3">

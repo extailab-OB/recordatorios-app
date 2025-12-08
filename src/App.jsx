@@ -32,7 +32,7 @@ const MainContent = () => {
             Sistema de Recordatorios
           </h1>
           <p className="text-xl text-accent-start/80 animate-slide-in-left stagger-1 font-medium">
-            Gestiona vencimientos y notificaciones automáticas
+            Gestiona vencimientos y envía notificaciones v1.0
           </p>
         </div>
       </header>

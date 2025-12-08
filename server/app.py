@@ -14,7 +14,7 @@ LOG_FILE = 'email_log.csv'
 if not os.path.exists(LOG_FILE):
     with open(LOG_FILE, 'w', newline='', encoding='utf-8') as f:
         writer = csv.writer(f)
-        writer.writerow(['Date', 'Time', 'To', 'CC', 'RazonSocial', 'TipoContrato', 'Subject', 'Status', 'Error'])
+        writer.writerow(['Date', 'Time', 'To', 'CC', 'RazonSocial', 'Proveedor', 'TipoContrato', 'Subject', 'Status', 'Error'])
 
 def enviar_correo_outlook(destinatarios: str,
                           cc: str,
@@ -70,6 +70,7 @@ def send_email():
     
     # Additional metadata for logging
     razon_social = data.get('razonSocial', 'N/A')
+    proveedor = data.get('proveedor', 'N/A')
     tipo_contrato = data.get('tipoContrato', 'N/A')
 
     if not to_email or not subject or not body:
@@ -87,6 +88,7 @@ def send_email():
             to_email,
             cc_email,
             razon_social,
+            proveedor,  # New column
             tipo_contrato,
             subject,
             'Success' if success else 'Failed',

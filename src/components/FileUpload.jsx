@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import { useApp } from '../context/AppContext';
 
 const FileUpload = () => {
-    const { setColumns, setData } = useApp();
+    const { setColumns, setData, setMapping } = useApp();
     const [isDragging, setIsDragging] = useState(false);
     const [isUploaded, setIsUploaded] = useState(false);
 
@@ -20,24 +20,41 @@ const FileUpload = () => {
             const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
 
             if (data.length > 0) {
-                const headers = data[0];
+                const headers = data[0].map(h => h ? h.toString().trim() : '');
 
-                // Validation of expected headers
-                const expectedHeaders = [
-                    'Proveedor', 'Area', 'Razón social', 'Tipo contrato',
-                    'Objeto Contrato', 'Firma de terminación', 'Fecha de firma',
-                    'Vigencia', 'Dias de vigencia de contrato', 'Owner'
-                ];
+                // Auto-mapping configuration based on user requirements
+                const targetMapping = {
+                    proveedor: ['PROVEEDOR', 'Proveedor'],
+                    razonSocial: ['RAZÓN SOCIAL', 'RAZON SOCIAL', 'Razón social'],
+                    email: ['Owner', 'OWNER', 'owner'],
+                    expiration: ['Fecha de terminación', 'Fecha de terminacion'],
+                    tipoContrato: ['Tipo de contrato', 'Tipo contrato'],
+                    fechaFirma: ['Fecha de firma'],
+                    diasRestantes: ['Días de vigencia de Contrato', 'Dias de vigencia de Contrato']
+                };
 
-                const missing = expectedHeaders.filter(h => !headers.includes(h));
+                const newMapping = {};
+                const missingColumns = [];
 
-                if (missing.length > 0) {
-                    alert(`⚠️ Advertencia: Al archivo le faltan las siguientes columnas recomendadas:\n\n${missing.join(', ')}\n\nPor favor verifica tu archivo.`);
+                // Find matching columns
+                Object.entries(targetMapping).forEach(([key, possibleNames]) => {
+                    const found = headers.find(h => possibleNames.some(n => n.toLowerCase() === h.toLowerCase()));
+                    if (found) {
+                        newMapping[key] = found;
+                    } else if (key !== 'diasRestantes') { // Make diasRestantes optional if needed, but user listed it
+                        missingColumns.push(possibleNames[0]);
+                    }
+                });
+
+                if (missingColumns.length > 0) {
+                    alert(`⚠️ Error: El archivo no tiene el formato esperado.\n\nFaltan las siguientes columnas:\n${missingColumns.join('\n- ')}\n\nPor favor verifica tu archivo Excel.`);
+                    return;
                 }
 
-                const rows = XLSX.utils.sheet_to_json(ws); // Parse again to get object array
+                const rows = XLSX.utils.sheet_to_json(ws);
 
                 setColumns(headers);
+                setMapping(prev => ({ ...prev, ...newMapping }));
                 setData(rows);
                 setIsUploaded(true);
 
@@ -75,10 +92,10 @@ const FileUpload = () => {
     return (
         <div
             className={`glass-panel p-12 text-center border-2 transition-all duration-300 hover-lift ${isDragging
-                    ? 'border-brand-end bg-gradient-to-br from-brand-start/20 to-brand-end/20 scale-105 animate-glow'
-                    : isUploaded
-                        ? 'border-green-500 bg-green-500/10'
-                        : 'border-dashed border-brand-start/40 hover:border-brand-end/60'
+                ? 'border-brand-end bg-gradient-to-br from-brand-start/20 to-brand-end/20 scale-105 animate-glow'
+                : isUploaded
+                    ? 'border-green-500 bg-green-500/10'
+                    : 'border-dashed border-brand-start/40 hover:border-brand-end/60'
                 }`}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
