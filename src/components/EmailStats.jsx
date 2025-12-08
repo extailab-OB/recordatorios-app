@@ -7,6 +7,8 @@ const EmailStats = () => {
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [dateRange, setDateRange] = useState(7); // Last 7 days by default
+    const [selectedCompany, setSelectedCompany] = useState('all');
+    const [selectedOwner, setSelectedOwner] = useState('all');
 
     useEffect(() => {
         fetchLogs();
@@ -24,19 +26,39 @@ const EmailStats = () => {
         }
     };
 
-    // Filter logs by date range
+    // Get unique companies and owners for filters
+    const companies = useMemo(() => [...new Set(logs.map(log => log.RazonSocial || 'N/A'))].sort(), [logs]);
+    const owners = useMemo(() => [...new Set(logs.map(log => log.To || 'N/A'))].sort(), [logs]); // Using 'To' as owner based on context, or check if there's another field
+
+    // Filter logs by date range, company, and owner
     const filteredLogs = useMemo(() => {
-        if (dateRange === 'all') return logs;
-        const cutoffDate = subDays(new Date(), dateRange);
-        return logs.filter(log => {
-            try {
-                const logDate = parseISO(log.Date);
-                return isAfter(logDate, cutoffDate);
-            } catch {
-                return true;
-            }
-        });
-    }, [logs, dateRange]);
+        let result = logs;
+
+        // Date Filter
+        if (dateRange !== 'all') {
+            const cutoffDate = subDays(new Date(), dateRange);
+            result = result.filter(log => {
+                try {
+                    const logDate = parseISO(log.Date);
+                    return isAfter(logDate, cutoffDate);
+                } catch {
+                    return true;
+                }
+            });
+        }
+
+        // Company Filter
+        if (selectedCompany !== 'all') {
+            result = result.filter(log => (log.RazonSocial || 'N/A') === selectedCompany);
+        }
+
+        // Owner Filter
+        if (selectedOwner !== 'all') {
+            result = result.filter(log => (log.To || 'N/A') === selectedOwner);
+        }
+
+        return result;
+    }, [logs, dateRange, selectedCompany, selectedOwner]);
 
     // Calculate statistics
     const stats = useMemo(() => {
@@ -88,32 +110,64 @@ const EmailStats = () => {
     return (
         <div className="space-y-8 animate-fade-in">
             {/* Header */}
-            <div className="flex justify-between items-center">
-                <div>
-                    <h2 className="text-4xl font-black gradient-text mb-2">Estadísticas de Envíos</h2>
-                    <p className="text-lg text-accent-start/70">Análisis de correos enviados</p>
+            <div className="flex flex-col gap-6">
+                <div className="flex justify-between items-center">
+                    <div>
+                        <h2 className="text-4xl font-black gradient-text mb-2">Estadísticas de Envíos</h2>
+                        <p className="text-lg text-accent-start/70">Análisis de correos enviados</p>
+                    </div>
+
+                    {/* Date Range Filter */}
+                    <div className="flex gap-2">
+                        <button
+                            onClick={() => setDateRange(7)}
+                            className={`glass-button px-4 py-2 text-sm ${dateRange === 7 ? 'bg-brand-gradient' : 'bg-slate-800/60'}`}
+                        >
+                            7 días
+                        </button>
+                        <button
+                            onClick={() => setDateRange(30)}
+                            className={`glass-button px-4 py-2 text-sm ${dateRange === 30 ? 'bg-brand-gradient' : 'bg-slate-800/60'}`}
+                        >
+                            30 días
+                        </button>
+                        <button
+                            onClick={() => setDateRange('all')}
+                            className={`glass-button px-4 py-2 text-sm ${dateRange === 'all' ? 'bg-brand-gradient' : 'bg-slate-800/60'}`}
+                        >
+                            Todo
+                        </button>
+                    </div>
                 </div>
 
-                {/* Date Range Filter */}
-                <div className="flex gap-2">
-                    <button
-                        onClick={() => setDateRange(7)}
-                        className={`glass-button px-4 py-2 text-sm ${dateRange === 7 ? 'bg-brand-gradient' : 'bg-slate-800/60'}`}
-                    >
-                        7 días
-                    </button>
-                    <button
-                        onClick={() => setDateRange(30)}
-                        className={`glass-button px-4 py-2 text-sm ${dateRange === 30 ? 'bg-brand-gradient' : 'bg-slate-800/60'}`}
-                    >
-                        30 días
-                    </button>
-                    <button
-                        onClick={() => setDateRange('all')}
-                        className={`glass-button px-4 py-2 text-sm ${dateRange === 'all' ? 'bg-brand-gradient' : 'bg-slate-800/60'}`}
-                    >
-                        Todo
-                    </button>
+                {/* Advanced Filters */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 glass-panel p-4">
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium text-slate-400">Filtrar por Razón Social</label>
+                        <select
+                            value={selectedCompany}
+                            onChange={(e) => setSelectedCompany(e.target.value)}
+                            className="w-full glass-input bg-slate-800/60"
+                        >
+                            <option value="all">Todas las empresas</option>
+                            {companies.map(company => (
+                                <option key={company} value={company}>{company}</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium text-slate-400">Filtrar por Destinatario (Owner)</label>
+                        <select
+                            value={selectedOwner}
+                            onChange={(e) => setSelectedOwner(e.target.value)}
+                            className="w-full glass-input bg-slate-800/60"
+                        >
+                            <option value="all">Todos los destinatarios</option>
+                            {owners.map(owner => (
+                                <option key={owner} value={owner}>{owner}</option>
+                            ))}
+                        </select>
+                    </div>
                 </div>
             </div>
 
@@ -264,8 +318,8 @@ const EmailStats = () => {
                                     <td className="px-4 py-3 text-slate-400 font-mono text-xs">{log.To}</td>
                                     <td className="px-4 py-3">
                                         <span className={`px-2 py-1 rounded-full text-xs font-semibold ${log.Status === 'Success'
-                                                ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-                                                : 'bg-red-500/20 text-red-400 border border-red-500/30'
+                                            ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                                            : 'bg-red-500/20 text-red-400 border border-red-500/30'
                                             }`}>
                                             {log.Status}
                                         </span>

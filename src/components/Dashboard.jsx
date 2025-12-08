@@ -5,11 +5,13 @@ import { Users, FileText, AlertTriangle, Calendar as CalendarIcon, Mail, CheckCi
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
 import EmailManager from './EmailManager';
+import EmailStats from './EmailStats';
+import { BarChart3 } from 'lucide-react';
 
 const Dashboard = ({ onOpenEmail }) => {
     const { data, mapping } = useApp();
     const [currentMonth, setCurrentMonth] = useState(new Date());
-    const [viewMode, setViewMode] = useState('active'); // 'active' | 'expired' | 'email'
+    const [viewMode, setViewMode] = useState('active'); // 'active' | 'expired' | 'stats'
     const [activePage, setActivePage] = useState(1);
     const [expiredPage, setExpiredPage] = useState(1);
     const ITEMS_PER_PAGE = 20;
@@ -143,6 +145,23 @@ const Dashboard = ({ onOpenEmail }) => {
                     onClick={() => setViewMode('active')}
                     active={viewMode === 'active'}
                 />
+                <div
+                    onClick={() => setViewMode('stats')}
+                    className={`glass-panel p-4 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all duration-300 hover:scale-105 border-2 ${viewMode === 'stats'
+                        ? 'bg-brand/20 border-brand shadow-[0_0_20px_rgba(140,0,60,0.3)]'
+                        : 'border-transparent hover:border-slate-600'
+                        }`}
+                >
+                    <div className={`p-2 rounded-full ${viewMode === 'stats' ? 'bg-brand text-white' : 'bg-slate-800 text-slate-400'}`}>
+                        <BarChart3 size={24} />
+                    </div>
+                    <div className="text-center">
+                        <div className={`text-2xl font-bold ${viewMode === 'stats' ? 'text-white' : 'text-slate-300'}`}>
+                            Reportes
+                        </div>
+                        <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Estadísticas</div>
+                    </div>
+                </div>
             </div>
 
             {/* View Toggle */}
@@ -164,6 +183,12 @@ const Dashboard = ({ onOpenEmail }) => {
                     className={`pb-2 px-4 font-medium transition-colors ${viewMode === 'email' ? 'text-brand border-b-2 border-brand' : 'text-slate-400 hover:text-white'}`}
                 >
                     Gestor de Envíos
+                </button>
+                <button
+                    onClick={() => setViewMode('stats')}
+                    className={`pb-2 px-4 font-medium transition-colors ${viewMode === 'stats' ? 'text-brand border-b-2 border-brand' : 'text-slate-400 hover:text-white'}`}
+                >
+                    Estadísticas
                 </button>
             </div>
 
@@ -333,6 +358,10 @@ const Dashboard = ({ onOpenEmail }) => {
                         onPageChange={setExpiredPage}
                     />
                 </div>
+            )}
+
+            {viewMode === 'stats' && (
+                <EmailStats />
             )}
 
             {viewMode === 'email' && (
