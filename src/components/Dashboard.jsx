@@ -18,21 +18,23 @@ const Dashboard = ({ onOpenEmail }) => {
         if (!data || !mapping.email || !mapping.expiration) return [];
 
         return data.map((row, index) => {
-            const date = parseExcelDate(row[mapping.expiration]);
+            const dateValue = row[mapping.expiration];
+            const date = parseExcelDate(dateValue);
             const days = date ? getDaysRemaining(date) : 0;
+            const status = getStatusCategory(days, date === 'INDEFINIDO' ? 'INDEFINIDO' : (date ? 'valid' : null));
+
             return {
                 id: index,
                 ...row,
                 parsedDate: date,
                 daysRemaining: days,
-                status: getStatusCategory(days),
+                status: status,
                 owner: row[mapping.email],
                 razonSocial: row[mapping.razonSocial] || 'N/A',
                 tipoContrato: row[mapping.tipoContrato] || 'N/A',
                 fechaFirma: row[mapping.fechaFirma] ? formatDate(parseExcelDate(row[mapping.fechaFirma])) : 'N/A'
             };
-        }).filter(item => item.parsedDate)
-            .sort((a, b) => a.daysRemaining - b.daysRemaining);
+        }).sort((a, b) => a.daysRemaining - b.daysRemaining);
     }, [data, mapping]);
 
     const stats = useMemo(() => {
@@ -43,10 +45,12 @@ const Dashboard = ({ onOpenEmail }) => {
         const urgent = processedData.filter(d => d.status === 'urgent').length;
         const warning = processedData.filter(d => d.status === 'warning').length;
         const safe = processedData.filter(d => d.status === 'safe').length;
-        return { total, owners, expired, critical, urgent, warning, safe };
+        const indefinite = processedData.filter(d => d.status === 'indefinite').length;
+        const no_date = processedData.filter(d => d.status === 'no_date').length;
+        return { total, owners, expired, critical, urgent, warning, safe, indefinite, no_date };
     }, [processedData]);
 
-    const activeData = useMemo(() => processedData.filter(d => d.daysRemaining >= 0), [processedData]);
+    const activeData = useMemo(() => processedData.filter(d => d.daysRemaining >= 0 && d.status !== 'indefinite' && d.status !== 'no_date'), [processedData]);
     const expiredData = useMemo(() => processedData.filter(d => d.daysRemaining < 0).sort((a, b) => a.daysRemaining - b.daysRemaining), [processedData]);
 
     // Upcoming: 0 to 60 days
@@ -69,12 +73,12 @@ const Dashboard = ({ onOpenEmail }) => {
 
         // Filter only days that have ACTIVE events
         return daysInMonth.filter(day =>
-            activeData.some(d => isSameDay(d.parsedDate, day))
+            activeData.some(d => d.parsedDate && d.parsedDate !== 'INDEFINIDO' && isSameDay(d.parsedDate, day))
         );
     }, [currentMonth, activeData]);
 
     const getEventsForDay = (day) => {
-        return activeData.filter(d => isSameDay(d.parsedDate, day));
+        return activeData.filter(d => d.parsedDate && d.parsedDate !== 'INDEFINIDO' && isSameDay(d.parsedDate, day));
     };
 
     if (processedData.length === 0) return null;
@@ -82,7 +86,7 @@ const Dashboard = ({ onOpenEmail }) => {
     return (
         <div className="space-y-8 animate-fade-in">
             {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
                 <StatCard
                     icon={<XCircle />}
                     label="Vencidos"
@@ -93,7 +97,7 @@ const Dashboard = ({ onOpenEmail }) => {
                 />
                 <StatCard
                     icon={<AlertOctagon />}
-                    label="Críticos (< 30d)"
+                    label="Críticos"
                     value={stats.critical}
                     config={STATUS_CONFIG.critical}
                     onClick={() => setViewMode('active')}
@@ -101,7 +105,7 @@ const Dashboard = ({ onOpenEmail }) => {
                 />
                 <StatCard
                     icon={<AlertTriangle />}
-                    label="Urgentes (30-60d)"
+                    label="Urgentes"
                     value={stats.urgent}
                     config={STATUS_CONFIG.urgent}
                     onClick={() => setViewMode('active')}
@@ -109,7 +113,7 @@ const Dashboard = ({ onOpenEmail }) => {
                 />
                 <StatCard
                     icon={<Clock />}
-                    label="Atención (61-90d)"
+                    label="Atención"
                     value={stats.warning}
                     config={STATUS_CONFIG.warning}
                     onClick={() => setViewMode('active')}
@@ -117,9 +121,25 @@ const Dashboard = ({ onOpenEmail }) => {
                 />
                 <StatCard
                     icon={<CheckCircle />}
-                    label="Seguros (> 91d)"
+                    label="Seguros"
                     value={stats.safe}
                     config={STATUS_CONFIG.safe}
+                    onClick={() => setViewMode('active')}
+                    active={viewMode === 'active'}
+                />
+                <StatCard
+                    icon={<Clock />}
+                    label="Indefinido"
+                    value={stats.indefinite}
+                    config={STATUS_CONFIG.indefinite}
+                    onClick={() => setViewMode('active')}
+                    active={viewMode === 'active'}
+                />
+                <StatCard
+                    icon={<AlertTriangle />}
+                    label="Sin Fecha"
+                    value={stats.no_date}
+                    config={STATUS_CONFIG.no_date}
                     onClick={() => setViewMode('active')}
                     active={viewMode === 'active'}
                 />

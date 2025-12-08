@@ -4,6 +4,11 @@ import { es } from 'date-fns/locale';
 export const parseExcelDate = (value) => {
     if (!value) return null;
 
+    // Handle "Indefinido" explicitly
+    if (typeof value === 'string' && value.toLowerCase().includes('indefinido')) {
+        return 'INDEFINIDO';
+    }
+
     // If it's a number (Excel serial date)
     if (typeof value === 'number') {
         // Excel base date is Dec 30, 1899
@@ -35,16 +40,20 @@ export const parseExcelDate = (value) => {
 
 export const formatDate = (date) => {
     if (!date) return '';
+    if (date === 'INDEFINIDO') return 'Indefinido';
     return format(date, 'dd MMM yyyy', { locale: es });
 };
 
 export const getDaysRemaining = (date) => {
-    if (!date) return 0;
+    if (!date || date === 'INDEFINIDO') return 0;
     const today = new Date();
     return differenceInCalendarDays(date, today);
 };
 
-export const getStatusCategory = (days) => {
+export const getStatusCategory = (days, dateValue) => {
+    if (dateValue === 'INDEFINIDO') return 'indefinite';
+    if (!dateValue) return 'no_date';
+
     if (days < 0) return 'expired';
     if (days <= 30) return 'critical';
     if (days <= 60) return 'urgent';
@@ -92,5 +101,21 @@ export const STATUS_CONFIG = {
         border: 'border-emerald-500/20',
         glow: 'shadow-[0_0_15px_rgba(16,185,129,0.3)]',
         iconColor: '#10b981'
+    },
+    indefinite: {
+        label: 'Indefinido',
+        color: 'text-cyan-400',
+        bg: 'bg-cyan-500/10',
+        border: 'border-cyan-500/20',
+        glow: 'shadow-[0_0_15px_rgba(34,211,238,0.3)]',
+        iconColor: '#22d3ee'
+    },
+    no_date: {
+        label: 'Sin Fecha',
+        color: 'text-slate-400',
+        bg: 'bg-slate-500/10',
+        border: 'border-slate-500/20',
+        glow: 'shadow-[0_0_15px_rgba(148,163,184,0.3)]',
+        iconColor: '#94a3b8'
     }
 };

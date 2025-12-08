@@ -33,11 +33,13 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
 
     // Process data
     const categorizedData = useMemo(() => {
-        if (!data || !mapping.email || !mapping.expiration) return { expired: [], critical: [], urgent: [], warning: [], safe: [] };
+        if (!data || !mapping.email || !mapping.expiration) return { expired: [], critical: [], urgent: [], warning: [], safe: [], indefinite: [], no_date: [] };
 
         const processed = data.map((row, index) => {
-            const date = parseExcelDate(row[mapping.expiration]);
+            const dateValue = row[mapping.expiration];
+            const date = parseExcelDate(dateValue);
             const days = date ? getDaysRemaining(date) : 0;
+            const status = getStatusCategory(days, date === 'INDEFINIDO' ? 'INDEFINIDO' : (date ? 'valid' : null));
 
             const excelDays = mapping.diasRestantes && row[mapping.diasRestantes]
                 ? row[mapping.diasRestantes]
@@ -49,20 +51,22 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                 parsedDate: date,
                 daysRemaining: days,
                 excelDays: excelDays,
-                status: getStatusCategory(days),
+                status: status,
                 owner: row[mapping.email],
                 razonSocial: row[mapping.razonSocial] || 'N/A',
                 tipoContrato: row[mapping.tipoContrato] || 'N/A',
                 fechaFirma: row[mapping.fechaFirma] ? formatDate(parseExcelDate(row[mapping.fechaFirma])) : 'N/A'
             };
-        }).filter(item => item.parsedDate);
+        }).filter(item => true); // Keep all items now
 
         return {
             expired: processed.filter(d => d.status === 'expired'),
             critical: processed.filter(d => d.status === 'critical'),
             urgent: processed.filter(d => d.status === 'urgent'),
             warning: processed.filter(d => d.status === 'warning'),
-            safe: processed.filter(d => d.status === 'safe')
+            safe: processed.filter(d => d.status === 'safe'),
+            indefinite: processed.filter(d => d.status === 'indefinite'),
+            no_date: processed.filter(d => d.status === 'no_date')
         };
     }, [data, mapping]);
 
@@ -98,10 +102,18 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
         return `Vencimiento del contrato de ${doc.razonSocial}`;
     };
 
+    // Confirmation State
+    const [confirmation, setConfirmation] = useState(null);
+
     const sendEmailToBackend = async (doc) => {
         try {
             // Use edited email if sending the current doc, otherwise use original owner
             const recipient = (doc === selectedDoc) ? toEmail : doc.owner;
+
+            if (!recipient || !recipient.trim()) {
+                console.warn(`No recipient for document ${doc.razonSocial}`);
+                return false;
+            }
 
             const response = await fetch('http://localhost:5000/send-email', {
                 method: 'POST',
@@ -135,15 +147,24 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
         }
     };
 
-    const handleSendBlock = async () => {
+    const handleSendBlockRequest = () => {
         const count = currentList.length;
         if (count === 0) return;
 
         const config = STATUS_CONFIG[activeTab];
         const label = config ? config.label : activeTab;
 
-        if (!confirm(`⚠️ ADVERTENCIA DE SEGURIDAD ⚠️\n\n¿Estás SEGURO que deseas enviar ${count} correos del bloque ${label}?\n\nEsta acción no se puede deshacer.`)) return;
+        setConfirmation({
+            isOpen: true,
+            count,
+            label,
+            onConfirm: performBatchSend
+        });
+    };
 
+    const performBatchSend = async () => {
+        setConfirmation(null);
+        const count = currentList.length;
         setSending(true);
         setSendProgress({ current: 0, total: count });
 
@@ -210,8 +231,8 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -20 }}
                         className={`absolute top-4 left-1/2 transform -translate-x-1/2 z-50 px-6 py-4 rounded-lg shadow-2xl border flex items-center gap-3 ${notification.type === 'success' ? 'bg-emerald-600/90 border-emerald-500 text-white' :
-                                notification.type === 'warning' ? 'bg-orange-600/90 border-orange-500 text-white' :
-                                    'bg-red-600/90 border-red-500 text-white'
+                            notification.type === 'warning' ? 'bg-orange-600/90 border-orange-500 text-white' :
+                                'bg-red-600/90 border-red-500 text-white'
                             }`}
                     >
                         {notification.type === 'success' && <CheckCircle size={24} />}
@@ -222,6 +243,47 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                             <X size={18} />
                         </button>
                     </motion.div>
+                )}
+            </AnimatePresence>
+
+            {/* Confirmation Modal */}
+            <AnimatePresence>
+                {confirmation && (
+                    <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.9 }}
+                            className="bg-slate-900 border border-slate-700 p-8 rounded-xl shadow-2xl max-w-md w-full"
+                        >
+                            <div className="flex flex-col items-center text-center gap-4">
+                                <div className="p-4 bg-yellow-500/20 rounded-full text-yellow-500">
+                                    <AlertTriangle size={48} />
+                                </div>
+                                <h3 className="text-2xl font-bold text-white">¿Estás seguro?</h3>
+                                <p className="text-slate-300">
+                                    Se enviarán <strong>{confirmation.count}</strong> correos correspondientes al grupo <strong>{confirmation.label}</strong>.
+                                </p>
+                                <p className="text-slate-400 text-sm">
+                                    Esta acción procesará todos los correos de la lista actual. Asegúrate de que la información sea correcta.
+                                </p>
+                                <div className="flex gap-4 mt-4 w-full">
+                                    <button
+                                        onClick={() => setConfirmation(null)}
+                                        className="flex-1 px-4 py-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition-colors"
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        onClick={confirmation.onConfirm}
+                                        className="flex-1 px-4 py-3 rounded-lg bg-brand hover:bg-brand-dark text-white font-bold transition-colors shadow-lg shadow-brand/20"
+                                    >
+                                        Confirmar y Enviar
+                                    </button>
+                                </div>
+                            </div>
+                        </motion.div>
+                    </div>
                 )}
             </AnimatePresence>
 
@@ -245,6 +307,8 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                 <TabButton id="urgent" icon={<AlertTriangle />} label="Urgentes" count={categorizedData.urgent.length} />
                 <TabButton id="warning" icon={<Clock />} label="Atención" count={categorizedData.warning.length} />
                 <TabButton id="safe" icon={<CheckCircle />} label="Seguros" count={categorizedData.safe.length} />
+                <TabButton id="indefinite" icon={<Clock />} label="Indefinidos" count={categorizedData.indefinite.length} />
+                <TabButton id="no_date" icon={<AlertTriangle />} label="Sin Fecha" count={categorizedData.no_date.length} />
             </div>
 
             {/* Content */}
@@ -271,7 +335,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                                         type="text"
                                         value={toEmail}
                                         onChange={(e) => setToEmail(e.target.value)}
-                                        className="bg-transparent border-b border-slate-700 focus:border-brand text-white font-mono w-full focus:outline-none py-1 transition-colors"
+                                        className="bg-transparent border-b border-slate-700 focus:border-brand !text-white caret-white font-mono w-full focus:outline-none py-1 transition-colors"
                                     />
 
                                     <div className="text-slate-400 text-right font-medium self-center">CC:</div>
@@ -279,7 +343,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                                         type="text"
                                         value={ccEmail}
                                         onChange={(e) => setCcEmail(e.target.value)}
-                                        className="bg-transparent border-b border-slate-700 focus:border-brand text-white font-mono w-full focus:outline-none py-1 transition-colors"
+                                        className="bg-transparent border-b border-slate-700 focus:border-brand !text-white caret-white font-mono w-full focus:outline-none py-1 transition-colors"
                                     />
 
                                     <div className="text-slate-400 text-right font-medium">Asunto:</div>
@@ -315,7 +379,7 @@ const EmailManager = ({ isOpen, onClose, inline = false }) => {
                                 </button>
 
                                 <button
-                                    onClick={handleSendBlock}
+                                    onClick={handleSendBlockRequest}
                                     disabled={sending}
                                     className="glass-button px-6 py-3 bg-brand/20 hover:bg-brand/40 border-brand/50 text-highlight disabled:opacity-50 flex items-center gap-2"
                                 >
