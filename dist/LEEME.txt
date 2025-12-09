@@ -1,0 +1,20 @@
+INSTRUCCIONES DE USO - SISTEMA DE RECORDATORIOS
+
+1.  **Ejecutar la Aplicación**:
+    - Haz doble clic en el archivo `Recordatorios.exe`.
+
+2.  **Inicio del Sistema**:
+    - Se abrirá una ventana negra (consola). **NO LA CIERRES**. Esta ventana es el servidor que hace funcionar la aplicación.
+    - Automáticamente se abrirá tu navegador web con la aplicación.
+    - Si no se abre automáticamente, abre tu navegador (Chrome, Edge, etc.) y visita: http://localhost:5000
+
+3.  **Uso**:
+    - Sigue las instrucciones en pantalla o haz clic en el botón "Manual de Usuario" en la parte superior para ver la guía detallada.
+
+4.  **Cerrar**:
+    - Para cerrar la aplicación, simplemente cierra la ventana negra (consola).
+
+REQUISITOS:
+- No es necesario instalar nada.
+- Funciona en Windows.
+- Requiere tener Microsoft Outlook instalado y configurado para el envío de correos.
